@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataRes Demo Day Fall 2026</title>
+<link rel="preconnect" href="https://use.typekit.net">
+<link rel="stylesheet" href="https://use.typekit.net/qim2dce.css">
+<style>
+  :root {
+    --bg:#f8fafc; --surface:#fff; --text:#0f172a; --muted:#334155; --line:#e2e8f0;
+    --accent:#5ec0bc; --danger:#b91c1c;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:futura-pt,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  h1,h2,h3 { font-family:futura-pt,sans-serif; margin:0; }
+  .wrap { max-width:1100px; margin:0 auto; padding:0 20px; }
+  header.hero { background:#0f172a; color:#fff; padding:56px 0 48px; }
+  .hero h1 { font-size:clamp(2rem,5vw,3.2rem); line-height:1.1; }
+  .hero h1 span { color:var(--accent); }
+  .hero p { max-width:620px; opacity:.92; margin:14px 0 24px; font-size:1.05rem; }
+  .btn { display:inline-block; border:0; border-radius:10px; padding:11px 20px; font:600 .95rem futura-pt,sans-serif; cursor:pointer; text-decoration:none; }
+  .btn-gold { background:var(--accent); color:#0f172a; }
+  .btn-blue { background:#0f172a; color:#fff; }
+  .btn-ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+  .btn-danger { background:var(--danger); color:#fff; }
+  .toolbar { display:flex; gap:12px; flex-wrap:wrap; margin:28px 0 20px; }
+  .toolbar input, .toolbar select { padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text); font:inherit; }
+  .toolbar input { flex:1; min-width:200px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px; padding-bottom:60px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px; display:flex; flex-direction:column; gap:10px; cursor:pointer; transition:transform .15s, box-shadow .15s; }
+  .card:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,.08); }
+  .slide-preview { width:100%; aspect-ratio:16/9; overflow:hidden; display:grid; place-items:center; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--muted); font-size:.8rem; }
+  .slide-preview > * { max-width:100%; max-height:100%; }
+  .slide-preview .pptx-preview-wrapper-next, .slide-preview .pptx-preview-wrapper-pagination { display:none !important; }
+  .tag { align-self:flex-start; font-size:.75rem; font-weight:600; padding:3px 10px; border-radius:99px; background:rgba(94,192,188,.2); color:#0f172a; }
+  .card h3 { font-size:1.2rem; }
+  .card .team { color:var(--muted); font-size:.88rem; }
+  .card p { margin:0; font-size:.93rem; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .empty { text-align:center; color:var(--muted); padding:60px 0; grid-column:1/-1; }
+  dialog { border:0; border-radius:16px; padding:0; width:min(760px,94vw); max-height:92vh; background:var(--surface); color:var(--text); }
+  dialog::backdrop { background:rgba(8,14,22,.6); }
+  .modal { padding:26px; overflow:auto; max-height:92vh; }
+  .modal-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:14px; }
+  .x { background:none; border:0; font-size:1.6rem; cursor:pointer; color:var(--muted); line-height:1; }
+  .embed { width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:10px; margin:14px 0; background:#000; }
+  .links { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  form label { display:block; font-weight:600; font-size:.88rem; margin:14px 0 5px; }
+  form input, form select, form textarea { width:100%; padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  form textarea { min-height:100px; resize:vertical; }
+  .hint { font-size:.8rem; color:var(--muted); margin-top:4px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px) { .row { grid-template-columns:1fr; } }
+  .hp { position:absolute; left:-9999px; }
+  .msg { margin-top:12px; font-weight:500; }
+  .err { color:var(--danger); }
+  footer { text-align:center; color:var(--text); font-size:.9rem; font-weight:500; padding:30px 0 50px; background:var(--accent); }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>DataRes Fall 2026 <span>Demo Day</span></h1>
+    <br>
+    <button class="btn btn-gold" id="openSubmit">+ Submit your project</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search projects, teams, people…">
+    <select id="filter"><option value="">All categories</option></select>
+  </div>
+  <div class="grid" id="grid"><div class="empty">Loading projects…</div></div>
+</main>
+
+<dialog id="viewDlg"><div class="modal" id="viewBody"></div></dialog>
+
+<dialog id="submitDlg">
+  <div class="modal">
+    <div class="modal-head"><h2>Submit your project</h2><button class="x" data-close>&times;</button></div>
+    <form id="form">
+      <label for="title">Project title *</label>
+      <input id="title" name="title" maxlength="100" required>
+      <div class="row">
+        <div><label for="team">Team name *</label><input id="team" name="team" maxlength="100" required></div>
+        <div><label for="category">Category</label>
+          <select id="category" name="category"><option value="">Select a category</option></select></div>
+      </div>
+      <label for="members">Team members</label>
+      <input id="members" name="members" maxlength="200" placeholder="Jo Bruin, Josie Bruin">
+      <label for="description">What does it do? *</label>
+      <textarea id="description" name="description" maxlength="600" required placeholder="Question you asked, data you used, what you found…"></textarea>
+      <label for="pptx">PowerPoint presentation (.pptx, optional)</label>
+      <input id="pptx" name="pptx" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+      <div class="hint">If you upload a PPTX (up to 5 MB), its first slide will appear on your project card.</div>
+      <label for="link">Website / demo link (optional)</label>
+      <input id="link" name="link" type="url" placeholder="https://…">
+      <label for="github">GitHub / code link (optional)</label>
+      <input id="github" name="github" type="url" placeholder="https://github.com/…">
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="links"><button class="btn btn-blue" id="submitBtn" type="submit">Submit project</button>
+      <button class="btn btn-ghost" type="button" data-close>Cancel</button></div>
+      <div class="msg" id="formMsg"></div>
+    </form>
+  </div>
+</dialog>
+
+<script>
+const CATEGORIES = ["Blog", "Consulting", "Research", "Learn"];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+let projects = [];
+let previewObserver;
+let previewLibrary;
+let previewRenderQueue = Promise.resolve();
+const presentationBuffers = new Map();
+
+// categories
+for (const c of CATEGORIES) {
+  $("#filter").insertAdjacentHTML("beforeend", `<option>${esc(c)}</option>`);
+  $("#category").insertAdjacentHTML("beforeend", `<option>${esc(c)}</option>`);
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/projects");
+    if (!res.ok) throw new Error();
+    projects = await res.json();
+  } catch {
+    $("#grid").innerHTML = `<div class="empty">Couldn't load projects. Try refreshing.</div>`;
+    return;
+  }
+  render();
+}
+
+function render() {
+  previewObserver?.disconnect();
+  const q = $("#search").value.toLowerCase();
+  const cat = $("#filter").value;
+  const list = projects.filter((p) =>
+    (!cat || p.category === cat) &&
+    (!q || [p.title, p.team, p.members, p.description, p.category].join(" ").toLowerCase().includes(q))
+  );
+  $("#grid").innerHTML = list.length
+    ? list.map((p) => `
+      <article class="card" data-id="${esc(p.id)}">
+        ${p.hasPresentation ? `<div class="slide-preview" data-preview-id="${esc(p.id)}">Loading slide preview…</div>` : ""}
+        ${p.category ? `<span class="tag">${esc(p.category)}</span>` : ""}
+        <h3>${esc(p.title)}</h3>
+        <div class="team">${esc(p.team)}${p.members ? " · " + esc(p.members) : ""}</div>
+        <p>${esc(p.description)}</p>
+      </article>`).join("")
+    : `<div class="empty">${projects.length ? "No projects match your search." : "No projects yet. Be the first to submit!"}</div>`;
+  renderPreviews();
+}
+
+async function getPresentationBuffer(id) {
+  if (!presentationBuffers.has(id)) {
+    presentationBuffers.set(id, fetch(`/api/projects?presentation=${encodeURIComponent(id)}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load presentation");
+        return res.arrayBuffer();
+      })
+      .catch((error) => {
+        presentationBuffers.delete(id);
+        throw error;
+      }));
+  }
+  return presentationBuffers.get(id);
+}
+
+async function renderPreview(container, id) {
+  try {
+    previewLibrary ??= import("https://esm.sh/pptx-preview@1.0.7?bundle");
+    const [library, buffer] = await Promise.all([previewLibrary, getPresentationBuffer(id)]);
+    previewRenderQueue = previewRenderQueue.then(async () => {
+      if (!container.isConnected) return;
+      const width = Math.max(1, Math.round(container.getBoundingClientRect().width));
+      const previewer = library.init(container, {
+        width,
+        height: Math.round(width * 9 / 16),
+        mode: "slide",
+      });
+      await previewer.preview(buffer);
+      previewer.renderSingleSlide(0);
+    }).catch((error) => {
+      console.error("Could not render presentation preview", error);
+      if (container.isConnected) container.textContent = "Slide preview unavailable";
+    });
+    await previewRenderQueue;
+  } catch (error) {
+    console.error("Could not render presentation preview", error);
+    if (container.isConnected) container.textContent = "Slide preview unavailable";
+  }
+}
+
+function renderPreviews() {
+  const previews = document.querySelectorAll(".slide-preview[data-preview-id]");
+  if (!previews.length) return;
+  const observe = (entries, observer) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      renderPreview(entry.target, entry.target.dataset.previewId);
+    }
+  };
+  if ("IntersectionObserver" in window) {
+    previewObserver = new IntersectionObserver(observe, { rootMargin: "200px" });
+    previews.forEach((preview) => previewObserver.observe(preview));
+  } else {
+    previews.forEach((preview) => renderPreview(preview, preview.dataset.previewId));
+  }
+}
+
+// turn a Google Slides / YouTube link into an embeddable URL, else null
+function embedUrl(link) {
+  try {
+    const u = new URL(link);
+    if (u.hostname === "docs.google.com" && u.pathname.includes("/presentation/d/")) {
+      const id = u.pathname.split("/presentation/d/")[1].split("/")[0];
+      return `https://docs.google.com/presentation/d/${id}/embed`;
+    }
+    if (u.hostname.includes("youtube.com") && u.searchParams.get("v")) return `https://www.youtube.com/embed/${u.searchParams.get("v")}`;
+    if (u.hostname === "youtu.be") return `https://www.youtube.com/embed${u.pathname}`;
+  } catch {}
+  return null;
+}
+
+function openProject(id) {
+  const p = projects.find((x) => x.id === id);
+  if (!p) return;
+  const emb = p.link ? embedUrl(p.link) : null;
+  $("#viewBody").innerHTML = `
+    <div class="modal-head">
+      <div>${p.category ? `<span class="tag">${esc(p.category)}</span>` : ""}
+        <h2 style="margin-top:8px">${esc(p.title)}</h2>
+        <div class="team" style="color:var(--muted)">${esc(p.team)}${p.members ? " · " + esc(p.members) : ""}</div></div>
+      <button class="x" data-close>&times;</button>
+    </div>
+    <p>${esc(p.description)}</p>
+    ${emb ? `<iframe class="embed" src="${esc(emb)}" allowfullscreen loading="lazy"></iframe>` : ""}
+      <div class="links">
+      ${p.hasPresentation ? `<a class="btn btn-blue" href="/api/projects?presentation=${encodeURIComponent(p.id)}" download>Download presentation</a>` : ""}
+      ${p.link ? `<a class="btn btn-ghost" href="${esc(p.link)}" target="_blank" rel="noopener">${emb ? "Open demo" : "Website / demo"}</a>` : ""}
+      ${p.github ? `<a class="btn btn-ghost" href="${esc(p.github)}" target="_blank" rel="noopener">Code</a>` : ""}
+        <button class="btn btn-danger" data-delete="${esc(p.id)}">Delete project</button>
+    </div>`;
+  $("#viewDlg").showModal();
+}
+
+$("#grid").addEventListener("click", (e) => {
+  const card = e.target.closest(".card");
+  if (card) openProject(card.dataset.id);
+});
+$("#search").addEventListener("input", render);
+$("#filter").addEventListener("change", render);
+$("#openSubmit").addEventListener("click", () => { $("#formMsg").textContent = ""; $("#submitDlg").showModal(); });
+
+document.addEventListener("click", async (e) => {
+  const closeButton = e.target.closest("[data-close]");
+  if (closeButton) {
+    closeButton.closest("dialog").close();
+    return;
+  }
+  const deleteButton = e.target.closest("[data-delete]");
+  if (!deleteButton) return;
+  const password = window.prompt("Enter the project deletion password");
+  if (!password) return;
+  deleteButton.disabled = true;
+  deleteButton.textContent = "Deleting…";
+  try {
+    const res = await fetch(`/api/projects?id=${encodeURIComponent(deleteButton.dataset.delete)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${password}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not delete project");
+    $("#viewDlg").close();
+    await load();
+  } catch (err) {
+    window.alert(err.message);
+    deleteButton.disabled = false;
+    deleteButton.textContent = "Delete project";
+  }
+});
+document.querySelectorAll("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#submitBtn"), msg = $("#formMsg");
+  if ($("#pptx").files[0]?.size > 5 * 1024 * 1024) {
+    msg.className = "msg err";
+    msg.textContent = "Upload a .pptx file no larger than 5 MB.";
+    return;
+  }
+  btn.disabled = true; msg.className = "msg"; msg.textContent = "Submitting…";
+  try {
+    const formData = new FormData(e.target);
+    const res = await fetch("/api/projects", {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Something went wrong");
+    e.target.reset();
+    $("#submitDlg").close();
+    await load();
+  } catch (err) {
+    msg.className = "msg err"; msg.textContent = err.message;
+  } finally { btn.disabled = false; }
+});
+
+load();
+</script>
+</body>
+</html>
