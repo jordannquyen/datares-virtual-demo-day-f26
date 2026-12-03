@@ -30,9 +30,11 @@
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px; padding-bottom:60px; }
   .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px; display:flex; flex-direction:column; gap:10px; cursor:pointer; transition:transform .15s, box-shadow .15s; }
   .card:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,.08); }
-  .slide-preview { width:100%; aspect-ratio:16/9; overflow:hidden; display:grid; place-items:center; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--muted); font-size:.8rem; }
+  .slide-preview { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; display:grid; place-items:center; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--muted); font-size:.8rem; }
   .slide-preview > * { max-width:100%; max-height:100%; }
-  .slide-preview .pptx-preview-wrapper-next, .slide-preview .pptx-preview-wrapper-pagination { display:none !important; }
+  .slide-status { position:absolute; inset:0; z-index:200; display:grid; place-items:center; background:var(--bg); }
+  .card .slide-preview .pptx-preview-wrapper-next, .card .slide-preview .pptx-preview-wrapper-pagination { display:none !important; }
+  .slide-viewer { margin:14px 0; }
   .tag { align-self:flex-start; font-size:.75rem; font-weight:600; padding:3px 10px; border-radius:99px; background:rgba(94,192,188,.2); color:#0f172a; }
   .card h3 { font-size:1.2rem; }
   .card .team { color:var(--muted); font-size:.88rem; }
@@ -146,7 +148,7 @@ function render() {
   $("#grid").innerHTML = list.length
     ? list.map((p) => `
       <article class="card" data-id="${esc(p.id)}">
-        ${p.hasPresentation ? `<div class="slide-preview" data-preview-id="${esc(p.id)}">Loading slide preview…</div>` : ""}
+        ${p.hasPresentation ? `<div class="slide-preview" data-preview-id="${esc(p.id)}"><span class="slide-status">Loading slide preview…</span></div>` : ""}
         ${p.category ? `<span class="tag">${esc(p.category)}</span>` : ""}
         <h3>${esc(p.title)}</h3>
         <div class="team">${esc(p.team)}${p.members ? " · " + esc(p.members) : ""}</div>
@@ -171,28 +173,63 @@ async function getPresentationBuffer(id) {
   return presentationBuffers.get(id);
 }
 
+function loadPreviewLibrary() {
+  previewLibrary ??= import("https://esm.sh/pptx-preview@1.0.7?bundle").catch((error) => {
+    previewLibrary = undefined; // allow a retry instead of caching the failure
+    throw error;
+  });
+  return previewLibrary;
+}
+
+// Renders a presentation into `container` (which holds a .slide-status overlay).
+// pptx-preview appends its own wrapper and never clears existing content, so we
+// mount it in a dedicated host element and remove the status overlay ourselves.
+async function mountSlides(container, library, buffer) {
+  if (!container.isConnected) return null;
+  const width = Math.max(1, container.clientWidth);
+  const host = document.createElement("div");
+  container.append(host);
+  const previewer = library.init(host, {
+    width,
+    height: Math.round(width * 9 / 16),
+    mode: "slide",
+  });
+  await previewer.preview(buffer);
+  previewer.updatePagination(); // library draws the counter before setting the index ("0/N")
+  container.querySelector(".slide-status")?.remove();
+  return previewer;
+}
+
+function showSlideError(container, message) {
+  if (container.isConnected) container.textContent = message;
+}
+
 async function renderPreview(container, id) {
   try {
-    previewLibrary ??= import("https://esm.sh/pptx-preview@1.0.7?bundle");
-    const [library, buffer] = await Promise.all([previewLibrary, getPresentationBuffer(id)]);
-    previewRenderQueue = previewRenderQueue.then(async () => {
-      if (!container.isConnected) return;
-      const width = Math.max(1, Math.round(container.getBoundingClientRect().width));
-      const previewer = library.init(container, {
-        width,
-        height: Math.round(width * 9 / 16),
-        mode: "slide",
+    const [library, buffer] = await Promise.all([loadPreviewLibrary(), getPresentationBuffer(id)]);
+    previewRenderQueue = previewRenderQueue
+      .then(() => mountSlides(container, library, buffer))
+      .catch((error) => {
+        console.error("Could not render presentation preview", error);
+        showSlideError(container, "Slide preview unavailable");
       });
-      await previewer.preview(buffer);
-      previewer.renderSingleSlide(0);
-    }).catch((error) => {
-      console.error("Could not render presentation preview", error);
-      if (container.isConnected) container.textContent = "Slide preview unavailable";
-    });
     await previewRenderQueue;
   } catch (error) {
     console.error("Could not render presentation preview", error);
-    if (container.isConnected) container.textContent = "Slide preview unavailable";
+    showSlideError(container, "Slide preview unavailable");
+  }
+}
+
+let activeViewer = null;
+async function renderViewer(container, id) {
+  activeViewer = null;
+  try {
+    const [library, buffer] = await Promise.all([loadPreviewLibrary(), getPresentationBuffer(id)]);
+    const previewer = await mountSlides(container, library, buffer);
+    if (previewer && container.isConnected) activeViewer = previewer;
+  } catch (error) {
+    console.error("Could not render presentation", error);
+    showSlideError(container, "Couldn't display these slides here. Use the download button below.");
   }
 }
 
@@ -240,6 +277,7 @@ function openProject(id) {
       <button class="x" data-close>&times;</button>
     </div>
     <p>${esc(p.description)}</p>
+    ${p.hasPresentation ? `<div class="slide-preview slide-viewer" id="slideViewer"><span class="slide-status">Loading slides…</span></div>` : ""}
     ${emb ? `<iframe class="embed" src="${esc(emb)}" allowfullscreen loading="lazy"></iframe>` : ""}
       <div class="links">
       ${p.hasPresentation ? `<a class="btn btn-blue" href="/api/projects?presentation=${encodeURIComponent(p.id)}" download>Download presentation</a>` : ""}
@@ -248,7 +286,17 @@ function openProject(id) {
         <button class="btn btn-danger" data-delete="${esc(p.id)}">Delete project</button>
     </div>`;
   $("#viewDlg").showModal();
+  // render after showModal so the viewer has a measurable width
+  if (p.hasPresentation) renderViewer($("#slideViewer"), p.id);
 }
+
+// arrow keys flip slides in the project viewer
+$("#viewDlg").addEventListener("keydown", (e) => {
+  if (!activeViewer) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); activeViewer.renderNextSlide(); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); activeViewer.renderPreSlide(); }
+});
+$("#viewDlg").addEventListener("close", () => { activeViewer = null; });
 
 $("#grid").addEventListener("click", (e) => {
   const card = e.target.closest(".card");
